@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moonlit Trick Duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0a0f1e; overflow: hidden; font-family: Georgia, 'Times New Roman', serif; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 30%, #16244d 0%, #0a0f1e 70%); }
+  #stage { position: relative; width: 1280px; height: 720px; flex: none; transform-origin: center center;
+    background: radial-gradient(ellipse at 50% 55%, #1e6b4a 0%, #14503a 55%, #0d3a2a 100%);
+    border-radius: 24px; box-shadow: 0 0 0 6px #5a3d1e, 0 0 0 10px #2a1c0d, 0 24px 80px rgba(0,0,0,.7); overflow: hidden; }
+  .stars { position: absolute; inset: 0; pointer-events: none; opacity: .5; }
+  .star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #ffe9a8; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; top: 0; left: 0; right: 0; height: 92px; display: flex; align-items: stretch; gap: 14px; padding: 12px 18px; z-index: 5; }
+  .panel { background: rgba(8,18,14,.82); border: 2px solid #d8b45a; border-radius: 14px; color: #fdf6e0; padding: 8px 16px; display: flex; flex-direction: column; justify-content: center; min-width: 240px; }
+  .panel .who { font-size: 17px; letter-spacing: 2px; color: #ffd97a; text-transform: uppercase; }
+  .panel .nums { font-size: 26px; font-weight: bold; line-height: 1.15; }
+  .panel .nums small { font-size: 15px; color: #bfe3cf; font-weight: normal; }
+  .lifebar { height: 12px; background: #3a0d12; border: 1px solid #000; border-radius: 6px; overflow: hidden; margin-top: 4px; width: 210px; }
+  .lifefill { height: 100%; background: linear-gradient(90deg, #e8455a, #ff8a7a); transition: width .6s ease; }
+  #trumpPanel { margin-left: auto; align-items: center; text-align: center; min-width: 210px; }
+  #trumpPanel .who { color: #a8d8ff; }
+  #trumpName { font-size: 27px; font-weight: bold; }
+  #roundInfo { font-size: 15px; color: #bfe3cf; }
+  #muteBtn { align-self: center; background: rgba(8,18,14,.82); color: #fdf6e0; border: 2px solid #d8b45a; border-radius: 12px; font-size: 15px; padding: 10px 14px; cursor: pointer; font-family: inherit; }
+
+  /* ---------- Table zones ---------- */
+  #oppHand { position: absolute; top: 104px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; z-index: 2; }
+  #oppLabel { position: absolute; top: 232px; left: 0; right: 0; text-align: center; color: #dff3e4; font-size: 18px; letter-spacing: 1px; text-shadow: 0 2px 4px rgba(0,0,0,.6); z-index: 2; }
+  #trickZone { position: absolute; top: 262px; left: 0; right: 0; height: 196px; display: flex; justify-content: center; align-items: center; gap: 46px; z-index: 3; }
+  .slot { width: 132px; height: 186px; border: 3px dashed rgba(255,255,255,.35); border-radius: 14px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.55); font-size: 15px; text-align: center; }
+  #trickMsg { position: absolute; top: 438px; left: 0; right: 0; text-align: center; color: #ffe9a8; font-size: 24px; font-weight: bold; text-shadow: 0 2px 6px rgba(0,0,0,.7); z-index: 4; min-height: 30px; }
+  #playerHand { position: absolute; bottom: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 14px; z-index: 4; }
+  #playerLabel { position: absolute; bottom: 228px; left: 0; right: 0; text-align: center; color: #dff3e4; font-size: 16px; letter-spacing: 1px; text-shadow: 0 2px 4px rgba(0,0,0,.6); z-index: 2; }
+
+  /* ---------- Cards ---------- */
+  .card { position: relative; border-radius: 14px; background: linear-gradient(160deg, #fffdf4, #f3ead2); border: 3px solid #2b2b2b; box-shadow: 0 8px 18px rgba(0,0,0,.45); user-select: none; }
+  .card .corner { position: absolute; font-weight: bold; line-height: 1; text-align: center; }
+  .card .corner.tl { top: 7px; left: 9px; }
+  .card .corner.br { bottom: 7px; right: 9px; transform: rotate(180deg); }
+  .card .big { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .card .suitname { letter-spacing: 2px; text-transform: uppercase; }
+  .card .pts { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; color: #6b5a2a; }
+  .card.back { background: repeating-linear-gradient(45deg, #233a7d 0 10px, #1a2c61 10px 20px); border-color: #d8b45a; display: flex; align-items: center; justify-content: center; }
+  .card.back .moonmark { font-size: 44px; color: #ffd97a; }
+  .pcard { width: 150px; height: 210px; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
+  .pcard .corner { font-size: 30px; }
+  .pcard .big .rankbig { font-size: 62px; font-weight: bold; line-height: 1; }
+  .pcard .big svg { width: 54px; height: 54px; }
+  .pcard .suitname { font-size: 15px; }
+  .pcard .pts { font-size: 14px; }
+  .pcard.legal:hover, .pcard.selected { transform: translateY(-22px); box-shadow: 0 0 0 4px #ffd97a, 0 16px 26px rgba(0,0,0,.5); }
+  .pcard.illegal { filter: grayscale(.75) brightness(.62); cursor: not-allowed; }
+  .pcard.waiting { cursor: default; }
+  .ocard { width: 92px; height: 128px; }
+  .tcard { width: 132px; height: 186px; animation: dropIn .35s ease; }
+  .tcard .corner { font-size: 26px; }
+  .tcard .big .rankbig { font-size: 54px; font-weight: bold; line-height: 1; }
+  .tcard .big svg { width: 46px; height: 46px; }
+  .tcard .suitname { font-size: 13px; }
+  .tcard .pts { font-size: 13px; }
+  .tcard.winner { box-shadow: 0 0 0 5px #ffd97a, 0 0 34px rgba(255,217,122,.8); }
+  .tcard.sweepYou { animation: sweepDown .55s ease forwards; }
+  .tcard.sweepOpp { animation: sweepUp .55s ease forwards; }
+  .card.mooncard { background: linear-gradient(160deg, #fff6cf, #ffd97a); border-color: #8a6a14; }
+  .suit-moon { color: #7a5c00; } .suit-star { color: #b8860b; } .suit-leaf { color: #1e7d46; } .suit-wave { color: #1668b4; }
+  @keyframes dropIn { from { transform: translateY(-46px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes sweepDown { to { transform: translateY(190px) scale(.8); opacity: 0; } }
+  @keyframes sweepUp { to { transform: translateY(-190px) scale(.8); opacity: 0; } }
+  @keyframes popIn { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* ---------- Overlays ---------- */
+  .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 10; background: rgba(5,10,24,.72); text-align: center; padding: 30px; }
+  .overlay.show { display: flex; }
+  .overlay h1 { font-size: 76px; color: #ffd97a; letter-spacing: 3px; text-shadow: 0 4px 0 #7a5c00, 0 10px 30px rgba(0,0,0,.8); animation: popIn .4s ease; }
+  .overlay h2 { font-size: 34px; color: #fdf6e0; margin-top: 10px; font-weight: normal; }
+  .overlay .sub { font-size: 21px; color: #bfe3cf; margin-top: 12px; max-width: 860px; line-height: 1.45; }
+  .btnrow { margin-top: 30px; display: flex; gap: 18px; }
+  .bigbtn { font-family: inherit; font-size: 27px; font-weight: bold; padding: 16px 44px; border-radius: 16px; border: 3px solid #7a5c00; background: linear-gradient(180deg, #ffe9a8, #f0c84e); color: #3a2a00; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+  .bigbtn:hover { filter: brightness(1.08); }
+  .ghostbtn { font-family: inherit; font-size: 22px; padding: 14px 32px; border-radius: 16px; border: 3px solid #d8b45a; background: transparent; color: #fdf6e0; cursor: pointer; }
+  #howto { display: none; margin-top: 24px; background: rgba(8,18,14,.92); border: 2px solid #d8b45a; border-radius: 16px; color: #fdf6e0; font-size: 19px; line-height: 1.55; padding: 20px 28px; max-width: 880px; text-align: left; }
+  #howto.show { display: block; }
+  #banner { position: absolute; top: 300px; left: 50%; transform: translateX(-50%); z-index: 8; display: none; background: rgba(8,18,14,.94); border: 3px solid #ffd97a; border-radius: 18px; color: #fdf6e0; padding: 22px 40px; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+  #banner.show { display: block; animation: popIn .3s ease; }
+  #banner .bt { font-size: 36px; color: #ffd97a; font-weight: bold; }
+  #banner .bs { font-size: 20px; margin-top: 6px; }
+  #finalScore { font-size: 30px; color: #fdf6e0; margin-top: 16px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <div class="stars" id="stars"></div>
+    <div id="hud">
+      <div class="panel" id="youPanel">
+        <div class="who">You</div>
+        <div class="nums"><span id="youScore">0</span> <small>pts · life <span id="youLife">20</span></small></div>
+        <div class="lifebar"><div class="lifefill" id="youLifeFill" style="width:100%"></div></div>
+      </div>
+      <div class="panel" id="oppPanel">
+        <div class="who">Luna the Rival</div>
+        <div class="nums"><span id="oppScore">0</span> <small>pts · life <span id="oppLife">20</span></small></div>
+        <div class="lifebar"><div class="lifefill" id="oppLifeFill" style="width:100%"></div></div>
+      </div>
+      <div class="panel" id="trumpPanel">
+        <div class="who">Trump this round</div>
+        <div id="trumpName">—</div>
+        <div id="roundInfo">Round 1 · first to 30 pts or 0 life</div>
+      </div>
+      <button id="muteBtn" type="button">Sound: on</button>
+    </div>
+
+    <div id="oppHand"></div>
+    <div id="oppLabel">Luna's hand</div>
+    <div id="trickZone">
+      <div class="slot" id="slotOpp">Luna plays here</div>
+      <div class="slot" id="slotYou">You play here</div>
+    </div>
+    <div id="trickMsg"></div>
+    <div id="playerLabel">Your hand — click a glowing card, or use ← → and Enter</div>
+    <div id="playerHand"></div>
+
+    <div id="banner"><div class="bt" id="bannerTitle"></div><div class="bs" id="bannerSub"></div></div>
+
+    <div class="overlay show" id="titleScreen">
+      <h1>☾ MOONLIT TRICK DUEL ★</h1>
+      <h2>A trick-taking card duel against Luna</h2>
+      <div class="sub">Win tricks, bank points, drain her life. First to <b>30 points</b> — or the last duelist standing — takes the moon.</div>
+      <div class="btnrow">
+        <button class="bigbtn" id="playBtn" type="button">▶ Play</button>
+        <button class="ghostbtn" id="howBtn" type="button">How to play</button>
+      </div>
+      <div id="howto">
+        <b>How to play</b><br>
+        • You and Luna each get 5 cards from a 32-card deck (Moon ☾, Star ★, Leaf, Wave; ranks 7–Ace).<br>
+        • The leader plays a card; the other must <b>follow suit</b> if able. Highest card of the led suit wins the trick — unless a <b>trump</b> is played. Trump rotates every round.<br>
+        • The golden <b>Ace of Moon — “The Moon”</b> beats every trump.<br>
+        • Trick winner scores the points on both cards (A=4, K=3, Q=2, J=1, 10=2, plus 1 for the trick) and the loser takes damage equal to the winning margin (1–4 life).<br>
+        • Trick winner leads the next trick. Win the match at <b>30 points</b> or by dropping Luna to <b>0 life</b>.<br>
+        • Click a card, or move with ← → and press Enter. Keys 1–5 also play.
+      </div>
+    </div>
+
+    <div class="overlay" id="endScreen">
+      <h1 id="endTitle">YOU WIN!</h1>
+      <h2 id="endSub">The moon is yours tonight.</h2>
+      <div id="finalScore"></div>
+      <div class="btnrow">
+        <button class="bigbtn" id="rematchBtn" type="button">↻ Rematch</button>
+        <button class="ghostbtn" id="menuBtn" type="button">Title screen</button>
+      </div>
+    </div>
+
+    <p id="status" role="status" aria-live="polite"></p>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
